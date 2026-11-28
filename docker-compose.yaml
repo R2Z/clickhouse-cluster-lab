@@ -1,0 +1,68 @@
+services:
+  clickhouse-keeper:
+    image: "clickhouse/clickhouse-keeper:${CHKVER:-26.3-alpine}"
+    user: "101:101"
+    container_name: clickhouse-keeper
+    hostname: clickhouse-keeper
+    environment:
+      CLICKHOUSE_DATA_DIR: /var/lib/clickhouse-keeper
+    volumes:
+      - keeper-data:/var/lib/clickhouse-keeper
+      - ./fs/volumes/clickhouse-keeper-01/etc/clickhouse-keeper/keeper_config.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
+    ports:
+      - "127.0.0.1:9181:9181"
+      - "127.0.0.1:9182:9182"
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://127.0.0.1:9182/ready || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 10s
+    restart: unless-stopped
+
+  clickhouse-01:
+    image: "clickhouse/clickhouse-server:${CHVER:-26.3}"
+    user: "101:101"
+    container_name: clickhouse-01
+    hostname: clickhouse-01
+    depends_on:
+      clickhouse-keeper:
+        condition: service_healthy
+    volumes:
+      - ch01-data:/var/lib/clickhouse
+      - ./fs/volumes/clickhouse-01/etc/clickhouse-server/config.d/config.xml:/etc/clickhouse-server/config.d/config.xml:ro
+      - ./fs/volumes/clickhouse-01/etc/clickhouse-server/users.d/users.xml:/etc/clickhouse-server/users.d/users.xml:ro
+    ports:
+      - "127.0.0.1:8125:8123"
+      - "127.0.0.1:9002:9000"
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    restart: unless-stopped
+
+  clickhouse-02:
+    image: "clickhouse/clickhouse-server:${CHVER:-26.3}"
+    user: "101:101"
+    container_name: clickhouse-02
+    hostname: clickhouse-02
+    depends_on:
+      clickhouse-keeper:
+        condition: service_healthy
+    volumes:
+      - ch02-data:/var/lib/clickhouse
+      - ./fs/volumes/clickhouse-02/etc/clickhouse-server/config.d/config.xml:/etc/clickhouse-server/config.d/config.xml:ro
+      - ./fs/volumes/clickhouse-02/etc/clickhouse-server/users.d/users.xml:/etc/clickhouse-server/users.d/users.xml:ro
+    ports:
+      - "127.0.0.1:8124:8123"
+      - "127.0.0.1:9001:9000"
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    restart: unless-stopped
+
+volumes:
+  ch01-data:
+  ch02-data:
+  keeper-data:
